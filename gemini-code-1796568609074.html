@@ -1,0 +1,696 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Teleprompter Natural Pro 3.0</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #0b0e14;
+    --surface: #141923;
+    --surface-2: #1c2331;
+    --border: #2a3446;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #10b981;
+    --blue: #3b82f6;
+    --red: #ef4444;
+    --amber: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 16px;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 14px;
+  }
+
+  /* Header profesional */
+  .topbar {
+    width: min(100%, 1080px);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 12px 18px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand h1 { font-size: 18px; margin: 0; font-weight: 700; letter-spacing: -0.02em; }
+  .badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 8px;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.15);
+    color: #60a5fa;
+    border: 1px solid rgba(59, 130, 246, 0.3);
+  }
+  .indicators { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .pill {
+    font-size: 12px;
+    padding: 5px 10px;
+    border-radius: 999px;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .pill.active { color: #6ee7b7; border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.1); }
+  .pill.rec { color: #fca5a5; border-color: rgba(239, 68, 68, 0.5); background: rgba(239, 68, 68, 0.15); font-weight: 700; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+  .pill.rec .dot { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+  /* Barra de estado */
+  .status {
+    width: min(100%, 1080px);
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: rgba(16, 185, 129, 0.1);
+    border: 1px solid rgba(16, 185, 129, 0.25);
+    color: #a7f3d0;
+    font-size: 13px;
+  }
+  .status.warn {
+    background: rgba(245, 158, 11, 0.12);
+    border-color: rgba(245, 158, 11, 0.35);
+    color: #fde68a;
+  }
+
+  /* Escenario de grabación */
+  .stage {
+    position: relative;
+    width: min(100%, 1080px);
+    aspect-ratio: 16/9;
+    background: #030508;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+  }
+  video {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1);
+    display: block;
+  }
+  .camera-placeholder {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    color: var(--muted);
+    text-align: center;
+    padding: 20px;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+
+  /* Guía de lente para corrección de mirada */
+  .lens-guide {
+    position: absolute;
+    top: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 4;
+    display: none;
+    align-items: center;
+    gap: 6px;
+    background: rgba(11, 14, 20, 0.78);
+    border: 1px solid rgba(16, 185, 129, 0.6);
+    color: #6ee7b7;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 700;
+    pointer-events: none;
+  }
+  .lens-guide.visible { display: flex; }
+
+  /* Zona de lectura */
+  .reading-zone {
+    position: absolute;
+    z-index: 3;
+    top: 3%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(46%, 480px);
+    height: 25%;
+    min-height: 105px;
+    background: rgba(8, 12, 18, 0.74);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 10px;
+    overflow: hidden;
+    backdrop-filter: blur(4px);
+    transition: border-color 0.2s;
+  }
+  .reading-zone.gaze-active {
+    border-color: rgba(16, 185, 129, 0.65);
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.15);
+  }
+  .eye-line {
+    position: absolute;
+    z-index: 2;
+    top: 40%;
+    left: 0;
+    width: 100%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(16, 185, 129, 0.75), transparent);
+    pointer-events: none;
+  }
+  #prompter {
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 22px 28px 36px;
+    color: #ffffff;
+    text-align: center;
+    font-size: 25px;
+    font-weight: 700;
+    line-height: 1.4;
+    text-shadow: 0 2px 6px rgba(0, 0, 0, 0.9);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+  #prompter::-webkit-scrollbar { display: none; }
+  .zone-tools {
+    position: absolute;
+    z-index: 4;
+    right: 6px;
+    top: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  /* Paneles de control */
+  .panel {
+    width: min(100%, 1080px);
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .panel-group {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .controls-title {
+    width: 100%;
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    color: var(--muted);
+    font-weight: 700;
+    margin-bottom: 2px;
+  }
+
+  button, select { font: inherit; }
+  button {
+    border: 0;
+    border-radius: 8px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    color: #fff;
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    transition: filter 0.15s, transform 0.1s;
+  }
+  button:hover:not(:disabled) { filter: brightness(1.15); }
+  button:active:not(:disabled) { transform: scale(0.98); }
+  button:disabled { opacity: 0.4; cursor: not-allowed; }
+  .primary { background: var(--blue); border-color: transparent; }
+  .record { background: var(--red); border-color: transparent; padding: 10px 18px; font-size: 14px; }
+  .green { background: var(--accent); color: #052e16; border-color: transparent; }
+  .mini { padding: 4px 8px; font-size: 11px; background: rgba(255, 255, 255, 0.15); border: 0; }
+
+  select {
+    background: var(--bg);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    max-width: 210px;
+  }
+  label {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    font-size: 13px;
+    color: #cbd5e1;
+    background: var(--surface-2);
+    padding: 6px 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  input[type=range] { width: 100px; accent-color: var(--accent); cursor: pointer; }
+  input[type=checkbox] { accent-color: var(--accent); width: 15px; height: 15px; cursor: pointer; }
+  output { font-weight: 700; color: var(--accent); min-width: 52px; text-align: right; font-size: 12px; }
+
+  textarea {
+    width: min(100%, 1080px);
+    min-height: 130px;
+    resize: vertical;
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    font: 15px/1.55 inherit;
+  }
+  textarea:focus { outline: 1px solid var(--blue); }
+
+  .note {
+    width: min(100%, 1080px);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--muted);
+    margin: 0;
+  }
+
+  @media (max-width: 640px) {
+    body { padding: 10px; }
+    .stage { aspect-ratio: 4/3; }
+    .reading-zone { width: 78%; height: 28%; min-height: 95px; }
+    #prompter { font-size: 19px; padding: 16px 20px; }
+    label { flex: 1 1 46%; justify-content: space-between; }
+  }
+</style>
+</head>
+<body>
+
+  <header class="topbar">
+    <div class="brand">
+      <h1>🎥 Teleprompter Natural Pro</h1>
+      <span class="badge">3.0</span>
+    </div>
+    <div class="indicators">
+      <div class="pill" id="pillCam"><span class="dot"></span>Cámara</div>
+      <div class="pill" id="pillMic"><span class="dot"></span>Micrófono</div>
+      <div class="pill" id="pillRec" hidden><span class="dot"></span><span id="recTimer">00:00</span></div>
+    </div>
+  </header>
+
+  <div class="status" id="estado" role="status">
+    Activa la cámara y el micrófono. Al pulsar <strong>● GRABAR</strong> comenzará la grabación y la lectura automática simultáneamente.
+  </div>
+
+  <div class="stage">
+    <video id="vistaPrevia" autoplay muted playsinline></video>
+    <div class="camera-placeholder" id="placeholder">
+      Vista previa de cámara<br>Activa la cámara para comenzar
+    </div>
+
+    <div class="lens-guide" id="lensGuide">▲ MIRA AQUÍ (LENTE) ▲</div>
+
+    <div class="reading-zone" id="zonaLectura">
+      <div class="eye-line"></div>
+      <div class="zone-tools">
+        <button class="mini" id="btnSubir" title="Subir texto">▲</button>
+        <button class="mini" id="btnBajar" title="Bajar texto">▼</button>
+      </div>
+      <div id="prompter">Pega tu guion en el cuadro inferior. Coloca esta caja lo más cerca posible del lente de tu cámara.</div>
+    </div>
+  </div>
+
+  <!-- Panel principal de grabación y dispositivos -->
+  <section class="panel">
+    <div class="controls-title">Estudio y Dispositivos</div>
+    <div class="panel-group">
+      <button class="primary" id="btnCamara">Activar cámara</button>
+      <button class="primary" id="btnMicrofono">Activar micrófono</button>
+      <select id="selectCamara" aria-label="Seleccionar cámara" disabled>
+        <option value="">Cámara: activa primero</option>
+      </select>
+      <select id="selectMic" aria-label="Seleccionar micrófono" disabled>
+        <option value="">Micrófono: activa primero</option>
+      </select>
+    </div>
+
+    <div class="panel-group">
+      <button class="record" id="btnGrabar" disabled>● GRABAR</button>
+      <button id="btnDetener" disabled>■ Detener</button>
+      <a id="btnDescargar" hidden download="teleprompter_pro_3.webm">
+        <button class="green" type="button">⬇ Descargar video</button>
+      </a>
+    </div>
+  </section>
+
+  <!-- Panel de lectura inteligente y encuadre -->
+  <section class="panel">
+    <div class="controls-title">Lectura Inteligente (PPM) y Encuadre</div>
+    <div class="panel-group">
+      <label title="Palabras por minuto">
+        Velocidad
+        <input type="range" id="velocidad" min="60" max="240" step="5" value="120">
+        <output id="velocidadValor">120 PPM</output>
+      </label>
+      <label>
+        Letra
+        <input type="range" id="tamano" min="16" max="42" value="25">
+        <output id="tamanoValor">25 px</output>
+      </label>
+      <label>
+        Ancho
+        <input type="range" id="anchoCaja" min="25" max="75" value="46">
+        <output id="anchoValor">46%</output>
+      </label>
+      <label>
+        Alto
+        <input type="range" id="altoCaja" min="15" max="45" value="25">
+        <output id="altoValor">25%</output>
+      </label>
+      <label>
+        Posición
+        <input type="range" id="posicion" min="0" max="20" value="2">
+        <output id="posicionValor">2.5%</output>
+      </label>
+    </div>
+
+    <div class="panel-group">
+      <label title="Activa la guía visual de lente y optimiza el centrado de lectura">
+        <input type="checkbox" id="chkMirada">
+        Asistencia mirada al lente
+      </label>
+      <button id="btnPausar" disabled>Ⅱ Pausar texto</button>
+      <button id="btnReiniciar">↺ Reiniciar texto</button>
+    </div>
+  </section>
+
+  <textarea id="entradaTexto" placeholder="Pega aquí tu guion. La velocidad en PPM se calculará automáticamente según la cantidad de palabras..."></textarea>
+
+  <p class="note">
+    <strong>Nota técnica sobre mirada IA:</strong> Un navegador web estándar sin servidor ni modelos neuronales pesados (como NVIDIA Maxine) no puede reconstruir píxeles de los ojos en tiempo real. Al activar <em>Asistencia mirada al lente</em>, la app alinea la zona de lectura justo bajo la cámara y muestra una guía de enfoque para minimizar el movimiento ocular.
+  </p>
+
+<script>
+const $ = id => document.getElementById(id);
+const video = $('vistaPrevia'), placeholder = $('placeholder');
+const texto = $('entradaTexto'), prompter = $('prompter'), zona = $('zonaLectura');
+const estado = $('estado');
+
+let cameraStream = null, micStream = null, recorder = null, chunks = [];
+let scrollRAF = null, lastFrame = 0, recordingUrl = null;
+let recInterval = null, recSeconds = 0, isPaused = false;
+let scrollPos = 0;
+
+function mensaje(msg, warning = false) {
+  estado.innerHTML = msg;
+  estado.classList.toggle('warn', warning);
+}
+
+function secureCheck() {
+  if (!navigator.mediaDevices?.getUserMedia) {
+    mensaje('Este navegador requiere HTTPS o localhost para acceder a cámara y micrófono.', true);
+    return false;
+  }
+  return true;
+}
+
+function refreshPreview() {
+  if (!cameraStream) return;
+  video.srcObject = cameraStream;
+  placeholder.hidden = true;
+  video.play().catch(() => {});
+}
+
+async function cargarDispositivos() {
+  const devices = await navigator.mediaDevices.enumerateDevices();
+  const cams = devices.filter(d => d.kind === 'videoinput');
+  const mics = devices.filter(d => d.kind === 'audioinput');
+  $('selectCamara').innerHTML = '<option value="">Cámara disponible</option>';
+  $('selectMic').innerHTML = '<option value="">Micrófono disponible</option>';
+  cams.forEach((d, i) => $('selectCamara').add(new Option(d.label || `Cámara ${i + 1}`, d.deviceId)));
+  mics.forEach((d, i) => $('selectMic').add(new Option(d.label || `Micrófono ${i + 1}`, d.deviceId)));
+  $('selectCamara').disabled = !cams.length;
+  $('selectMic').disabled = !mics.length;
+}
+
+$('btnCamara').addEventListener('click', async () => {
+  if (!secureCheck()) return;
+  $('btnCamara').disabled = true;
+  try {
+    cameraStream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' },
+      audio: false
+    });
+    refreshPreview();
+    await cargarDispositivos();
+    $('btnCamara').textContent = 'Cámara lista';
+    $('pillCam').classList.add('active');
+    $('btnGrabar').disabled = !micStream;
+    mensaje(micStream ? 'Todo listo. Pulsa <strong>● GRABAR</strong> para iniciar.' : 'Cámara activa. Ahora activa el micrófono.');
+  } catch (e) {
+    $('btnCamara').disabled = false;
+    mensaje(`Error de cámara (${e.name}). Revisa permisos o si otra app la está usando.`, true);
+  }
+});
+
+$('btnMicrofono').addEventListener('click', async () => {
+  if (!secureCheck()) return;
+  $('btnMicrofono').disabled = true;
+  try {
+    micStream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true },
+      video: false
+    });
+    await cargarDispositivos();
+    $('btnMicrofono').textContent = 'Micrófono listo';
+    $('pillMic').classList.add('active');
+    $('btnGrabar').disabled = !cameraStream;
+    mensaje(cameraStream ? 'Todo listo. Pulsa <strong>● GRABAR</strong> para iniciar.' : 'Micrófono activo. Ahora activa la cámara.');
+  } catch (e) {
+    $('btnMicrofono').disabled = false;
+    mensaje(`Error de micrófono (${e.name}). Comprueba los permisos del navegador.`, true);
+  }
+});
+
+$('selectMic').addEventListener('change', async () => {
+  if (!$('selectMic').value) return;
+  try {
+    const next = await navigator.mediaDevices.getUserMedia({ audio: { deviceId: { exact: $('selectMic').value } }, video: false });
+    micStream?.getTracks().forEach(t => t.stop());
+    micStream = next;
+    mensaje('Micrófono cambiado correctamente.');
+  } catch (e) { mensaje('No se pudo cambiar el micrófono: ' + e.message, true); }
+});
+
+$('selectCamara').addEventListener('change', async () => {
+  if (!$('selectCamara').value) return;
+  try {
+    const next = await navigator.mediaDevices.getUserMedia({ video: { deviceId: { exact: $('selectCamara').value } }, audio: false });
+    cameraStream?.getTracks().forEach(t => t.stop());
+    cameraStream = next;
+    refreshPreview();
+    mensaje('Cámara cambiada correctamente.');
+  } catch (e) { mensaje('No se pudo cambiar la cámara: ' + e.message, true); }
+});
+
+/* Cálculo inteligente de velocidad basado en PPM */
+function getPixelsPerSecond() {
+  const wpm = Number($('velocidad').value);
+  const words = (texto.value || prompter.textContent).trim().split(/\s+/).filter(Boolean).length;
+  const scrollable = Math.max(1, prompter.scrollHeight - prompter.clientHeight);
+  if (words === 0) return 20;
+  const durationSeconds = (words / wpm) * 60;
+  return scrollable / durationSeconds;
+}
+
+function startScroll() {
+  if (scrollRAF) return;
+  isPaused = false;
+  scrollPos = prompter.scrollTop;
+  $('btnPausar').disabled = false;
+  $('btnPausar').textContent = 'Ⅱ Pausar texto';
+  lastFrame = 0;
+  scrollRAF = requestAnimationFrame(tick);
+}
+
+function stopScroll() {
+  if (scrollRAF) cancelAnimationFrame(scrollRAF);
+  scrollRAF = null;
+  lastFrame = 0;
+  $('btnPausar').disabled = true;
+}
+
+function tick(ts) {
+  if (!lastFrame) lastFrame = ts;
+  const dt = Math.min((ts - lastFrame) / 1000, 0.05);
+  lastFrame = ts;
+
+  scrollPos += getPixelsPerSecond() * dt;
+  prompter.scrollTop = scrollPos;
+
+  if (prompter.scrollTop + prompter.clientHeight >= prompter.scrollHeight - 1) {
+    stopScroll();
+    return;
+  }
+  scrollRAF = requestAnimationFrame(tick);
+}
+
+/* Botón único: GRABAR + LECTURA SIMULTÁNEA */
+$('btnGrabar').addEventListener('click', () => {
+  if (!cameraStream || !micStream) {
+    mensaje('Activa cámara y micrófono antes de grabar.', true);
+    return;
+  }
+  const stream = new MediaStream([...cameraStream.getVideoTracks(), ...micStream.getAudioTracks()]);
+  const mime = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find(t => MediaRecorder.isTypeSupported(t));
+
+  try {
+    chunks = [];
+    recorder = new MediaRecorder(stream, mime ? { mimeType: mime } : undefined);
+    recorder.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+      if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+      recordingUrl = URL.createObjectURL(blob);
+      $('btnDescargar').href = recordingUrl;
+      $('btnDescargar').hidden = false;
+      mensaje('Grabación finalizada. Pulsa <strong>⬇ Descargar video</strong> para guardarla.');
+    };
+
+    recorder.start(1000);
+    prompter.scrollTop = 0;
+    scrollPos = 0;
+    startScroll();
+
+    recSeconds = 0;
+    $('recTimer').textContent = '00:00';
+    $('pillRec').hidden = false;
+    $('pillRec').classList.add('rec');
+    recInterval = setInterval(() => {
+      recSeconds++;
+      const m = String(Math.floor(recSeconds / 60)).padStart(2, '0');
+      const s = String(recSeconds % 60).padStart(2, '0');
+      $('recTimer').textContent = `${m}:${s}`;
+    }, 1000);
+
+    $('btnGrabar').disabled = true;
+    $('btnDetener').disabled = false;
+    mensaje('Grabando y leyendo a <strong>' + $('velocidad').value + ' PPM</strong>.');
+  } catch (e) {
+    mensaje('No se pudo iniciar la grabación: ' + e.message, true);
+  }
+});
+
+$('btnDetener').addEventListener('click', () => {
+  if (recorder && recorder.state !== 'inactive') recorder.stop();
+  stopScroll();
+  clearInterval(recInterval);
+  $('pillRec').hidden = true;
+  $('pillRec').classList.remove('rec');
+  $('btnDetener').disabled = true;
+  $('btnGrabar').disabled = !(cameraStream && micStream);
+});
+
+$('btnPausar').addEventListener('click', () => {
+  if (!isPaused) {
+    if (scrollRAF) cancelAnimationFrame(scrollRAF);
+    scrollRAF = null;
+    isPaused = true;
+    $('btnPausar').textContent = '▶ Reanudar';
+  } else {
+    startScroll();
+  }
+});
+
+$('btnReiniciar').addEventListener('click', () => {
+  stopScroll();
+  prompter.scrollTop = 0;
+  scrollPos = 0;
+});
+
+$('chkMirada').addEventListener('change', e => {
+  const on = e.target.checked;
+  $('lensGuide').classList.toggle('visible', on);
+  zona.classList.toggle('gaze-active', on);
+  if (on) {
+    $('posicion').value = 2;
+    $('posicionValor').textContent = '2.5%';
+    zona.style.top = '2.5%';
+  }
+});
+
+function syncText() {
+  prompter.textContent = texto.value || 'Pega tu guion en el cuadro inferior. Coloca esta caja lo más cerca posible del lente de tu cámara.';
+  prompter.scrollTop = 0;
+  scrollPos = 0;
+}
+texto.value = localStorage.getItem('teleprompter_texto') || '';
+syncText();
+texto.addEventListener('input', () => {
+  syncText();
+  localStorage.setItem('teleprompter_texto', texto.value);
+});
+
+$('btnSubir').addEventListener('click', () => {
+  prompter.scrollTop -= 35;
+  scrollPos = prompter.scrollTop;
+});
+$('btnBajar').addEventListener('click', () => {
+  prompter.scrollTop += 35;
+  scrollPos = prompter.scrollTop;
+});
+
+document.addEventListener('keydown', e => {
+  if (e.target === texto) return;
+  if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    prompter.scrollTop -= 30;
+    scrollPos = prompter.scrollTop;
+  }
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    prompter.scrollTop += 30;
+    scrollPos = prompter.scrollTop;
+  }
+  if (e.code === 'Space' && !$('btnPausar').disabled) {
+    e.preventDefault();
+    $('btnPausar').click();
+  }
+});
+
+function range(id, out, unit, apply) {
+  const el = $(id), o = $(out);
+  const update = () => { o.textContent = el.value + unit; apply(el.value); };
+  el.addEventListener('input', update);
+  update();
+}
+range('velocidad', 'velocidadValor', ' PPM', () => {});
+range('tamano', 'tamanoValor', ' px', v => prompter.style.fontSize = v + 'px');
+range('anchoCaja', 'anchoValor', '%', v => zona.style.width = v + '%');
+range('altoCaja', 'altoValor', '%', v => zona.style.height = v + '%');
+range('posicion', 'posicionValor', '%', v => zona.style.top = (Number(v) + 0.5) + '%');
+
+window.addEventListener('beforeunload', () => {
+  cameraStream?.getTracks().forEach(t => t.stop());
+  micStream?.getTracks().forEach(t => t.stop());
+  if (recordingUrl) URL.revokeObjectURL(recordingUrl);
+});
+</script>
+</body>
+</html>
